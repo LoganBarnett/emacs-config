@@ -112,7 +112,34 @@ like ~30j~ and ~3k~.
 #+end_src
 
 
-** whitespace visibility in diffs
+** diffs
+*** word level highlighting
+
+#+name: config/magit-diff-word-level-highlighting
+#+begin_src emacs-lisp :results none :exports code :tangle no
+(setq magit-diff-refine-hunk 'all)
+#+end_src
+
+Also soften its highlighting.  The inverse makes it hard to see surrounding, non
+highlighted characters.
+
+#+begin_src emacs-lisp :results none :exports code :tangle no
+(require 'color)
+
+(defun config/soften-diff-refine ()
+  "Make refined diff regions a lighter shade of the line background."
+  (dolist (pair '((diff-refine-added . magit-diff-added-highlight)
+                  (diff-refine-removed . magit-diff-removed-highlight)))
+    (let ((bg (face-background (cdr pair) nil t)))
+      (set-face-attribute (car pair) nil
+                          :inverse-video nil
+                          :foreground 'unspecified
+                          :background (color-lighten-name bg 42)))))
+(config/soften-diff-refine)
+#+end_src
+
+
+*** whitespace visibility in diffs
 
 Show end-of-line =​$= markers in Magit diff and status buffers using a
 buffer-local =whitespace-mode= with only the =newline-mark= style.  Trailing
@@ -489,6 +516,8 @@ of things.
    :desc "initialize repo" :n "i" #'magit-init
    )
   :config
+  <<config/soften-diff-refine>>
+  <<config/diff-word-level-highlighting>>
   <<config/magit-worktree-enable>>
   <<config/magit-display-buffer-same-window>>
   <<config/git-commit-message-evil-insert-state>>
