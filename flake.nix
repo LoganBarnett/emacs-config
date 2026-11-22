@@ -28,8 +28,12 @@
     # overlay adds epkgs.tramp-rpc.  It requires Tramp >= 2.8.1.4 but does NOT
     # pin one itself -- that requirement is met by the devel-Tramp overrideScope
     # in emacs-package.nix.
+    #
+    # Our fork until upstream merges PR #374.  The branch is the msgpack arity
+    # check.  Switch back to ArthurHeymans once it lands.  A ref containing a
+    # slash needs the query form.
     emacs-tramp-rpc = {
-      url = "github:ArthurHeymans/emacs-tramp-rpc";
+      url = "github:LoganBarnett/emacs-tramp-rpc?ref=fix/msgpack-arity-check";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     # rust-template provides review-cli: an on-demand code review that judges

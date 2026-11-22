@@ -177,15 +177,16 @@
         "rust-overlay": "rust-overlay"
       },
       "locked": {
-        "lastModified": 1783638760,
-        "narHash": "sha256-UO1OdIlbmbR1MOj9Q94uBv394G20DQrwjQmSF/ppBDE=",
-        "owner": "ArthurHeymans",
+        "lastModified": 1795376446,
+        "narHash": "sha256-ZYku/AAp0NCWvTIg0XjQ4p8ODUE92LFADyd5Tg8WeLw=",
+        "owner": "LoganBarnett",
         "repo": "emacs-tramp-rpc",
-        "rev": "52d2334b09b57bbe3f7173f9b50d4ceea196fe0d",
+        "rev": "e19403f9b06a8fc739c54e7c32961ad080cc92c6",
         "type": "github"
       },
       "original": {
-        "owner": "ArthurHeymans",
+        "owner": "LoganBarnett",
+        "ref": "fix/msgpack-arity-check",
         "repo": "emacs-tramp-rpc",
         "type": "github"
       }
