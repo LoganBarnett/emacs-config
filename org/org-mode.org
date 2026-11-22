@@ -338,12 +338,12 @@ should fix that. However something keeps overriding it. [[stitch]] also uses
 
 ** follow links on enter
 
-This is yanked from Doom's org-mode evil mappings to get it such that ~RET~
-follows a link.  In addition, I believe ~org-return-follows-link~ must be set.
-
 #+name: config/org-mode-link-follow-on-enter
 #+begin_src emacs-lisp :results none :exports code :tangle no
-(setq-default org-return-follows-link t)
+;; Make RET follows links in normal state only, through Doom's
+;; `+org/dwim-at-point'.  This makes it so C-c C-c is always an evaluate in an
+;; org-babel block.
+(setq-default org-return-follows-link nil)
 (map!
  :map org-mode-map
  :n [return]   #'+org/dwim-at-point

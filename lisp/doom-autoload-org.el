@@ -1,5 +1,7 @@
 ;;; lang/org/autoload/org.el -*- lexical-binding: t; -*-
 
+(require 'evil)
+
 ;;
 ;;; Helpers
 
@@ -163,9 +165,8 @@ If on a:
 - table-row or a TBLFM: recalculate the table's formulas
 - table-cell: clear it and go into insert mode. If this is a formula cell,
   recaluclate it instead.
-- babel-call: execute the source block
+- babel call or src block: move down a line, as RET does in normal state.
 - statistics-cookie: update it.
-- src block: execute it
 - latex fragment: toggle it.
 - link: follow it
 - otherwise, refresh all inline images in current tree."
@@ -250,14 +251,16 @@ If on a:
                     (bound-and-true-p evil-local-mode))
            (evil-change-state 'insert)))
 
-        (`babel-call
-         (org-babel-lob-execute-maybe))
+        ;; Enter must not evaluate babel; that is C-c C-c's job.  Dropping
+        ;; these cases would not do: the fallback below follows any URL under
+        ;; point with `org-open-at-point', which on a source block opens its
+        ;; results and evaluates a block that has none.  So babel elements get
+        ;; what RET does anyway in normal state.
+        ((or `babel-call `src-block `inline-src-block)
+         (call-interactively #'evil-ret))
 
         (`statistics-cookie
          (save-excursion (org-update-statistics-cookies arg)))
-
-        ((or `src-block `inline-src-block)
-         (org-babel-execute-src-block arg))
 
         ((or `latex-fragment `latex-environment)
          (org-latex-preview arg))
@@ -433,7 +436,7 @@ another level of headings on each invocation."
 ;;;###autoload
 (defun +org-indent-maybe-h ()
   "Indent the current item (header or item), if possible.
-Made for `org-tab-first-hook' in evil-mode."
+Made for `org-tab-first-hook' in `evil-mode'."
   (interactive)
   (cond ((not (and (bound-and-true-p evil-local-mode)
                    (evil-insert-state-p)))

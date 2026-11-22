@@ -108,12 +108,18 @@ test-visual-line:
 test-desktop:
   ./test-desktop.sh
 
+# Test that C-c C-c evaluates a babel block and that Enter never does, in
+# either evil state and whatever the block contains.  Enter still follows
+# links.  Requires `just build` (./result must exist).
+test-org-return:
+  ./test-org-return.sh
+
 # ERT test suite for org-auto-id.el (standalone, no Nix build needed)
 test-org-auto-id:
   ./test/org-auto-id-tests.sh
 
 # Quick test to verify Emacs can start (recommended for CI)
-test: test-structure build test-nix-startup test-yasnippet test-yasnippet-expand test-keybindings test-nix-org-agenda test-flyspell test-lsp test-visual-line test-desktop test-org-auto-id
+test: test-structure build test-nix-startup test-yasnippet test-yasnippet-expand test-keybindings test-nix-org-agenda test-flyspell test-lsp test-visual-line test-desktop test-org-return test-org-auto-id
   nix flake check
   @echo "All tests passed!"
 
