@@ -6,7 +6,7 @@
       url = "github:nix-community/emacs-overlay/master";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.05";
+    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.11";
     hyuqueue = {
       url = "github:LoganBarnett/hyuqueue";
     };
@@ -39,8 +39,10 @@
     # rust-template provides review-cli: an on-demand code review that judges
     # the working tree against this repo's README.org / CONTRIBUTING.org /
     # llms.org conventions via a nested headless `claude` run.  Only its
-    # `review-cli` package is consumed, in the devShell.  Both flakes track
-    # nixos-25.11, so following nixpkgs is safe and avoids a second nixpkgs.
+    # `review-cli` package is consumed, in the devShell.  It follows this
+    # flake's nixpkgs to avoid a second nixpkgs.  rust-template itself tracks
+    # nixos-25.11, and review-cli is a plain Rust build, so the newer release
+    # here builds it fine.
     rust-template = {
       url = "github:LoganBarnett/rust-template";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -187,7 +189,7 @@
           configuredEmacs = pkgs.callPackage ./emacs-package.nix {
             inherit emacs-flake-inputs;
           };
-          darwinPackages = if pkgs.stdenv.isDarwin then [
+          darwinPackages = if pkgs.stdenv.hostPlatform.isDarwin then [
             (pkgs.callPackage ./nix/derivations/emacs-app.nix {
               emacs = configuredEmacs;
             })

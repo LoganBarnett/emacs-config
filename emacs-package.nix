@@ -72,6 +72,15 @@
         };
       });
 
+      # forge runs `git version' when it loads, and byte-compiling loads it.
+      # The build sandbox has no git, so the pinned forge snapshot fails to
+      # compile under Emacs 31.1.  Upstream forge now guards that call with
+      # `ignore-errors', so this override can go once emacs-overlay is bumped
+      # past 2026-02.
+      forge = eprev.forge.overrideAttrs (old: {
+        nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [ pkgs.git ];
+      });
+
       # Compile lsp-mode's protocol layer with plists instead of hash tables.
       # This roughly halves (de)serialization work and is a prerequisite for
       # emacs-lsp-booster's bytecode fast path (see lisp/lsp.el).  The runtime
@@ -81,8 +90,18 @@
       # throws wrong-type-argument.  These derivations use __structuredAttrs,
       # so the flag must go through `env'; a plain attribute would not be
       # exported to the builder.
+      #
+      # The postPatch is separate.  `lsp' fails with (void-function nil) under
+      # Emacs 31.1.  Loading the client modules requires lsp-ts-query, whose
+      # defcustom passes #'nil to `cl-remove-if', and Emacs 31 funcalls that
+      # predicate.  Upstream fixed the predicate on 2026-03-10, so the patch
+      # can go once emacs-overlay is bumped past that date.
       lsp-mode = eprev.lsp-mode.overrideAttrs (old: {
         env = (old.env or { }) // { LSP_USE_PLISTS = "true"; };
+        postPatch = (old.postPatch or "") + ''
+          substituteInPlace clients/lsp-ts-query.el \
+            --replace-fail "(cl-remove-if #'nil" "(cl-remove-if #'null"
+        '';
       });
 
       # lsp-ui byte-compiles against lsp-protocol macros, so it must be built

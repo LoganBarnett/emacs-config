@@ -9,7 +9,7 @@
       inherit emacs-flake-inputs;
     })
   ] ++ [(
-    if pkgs.stdenv.isDarwin
+    if pkgs.stdenv.hostPlatform.isDarwin
     then pkgs.pinentry_mac
     else pkgs.pinentry
   )];
