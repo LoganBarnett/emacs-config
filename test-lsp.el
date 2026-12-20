@@ -17,7 +17,7 @@
 
 ;; lsp-mode arrives with the init this file loads at run time, so it is not
 ;; present at byte-compile time.  Declare what the checks touch: the
-;; `defvar's mark the customs `test-lsp--e2e' let-binds as special, so a
+;; `defvar's mark the customs the end-to-end runs let-bind as special, so a
 ;; compiled `let' binds them dynamically rather than lexically (the file is
 ;; lexical-binding), and `declare-function' tells the compiler the functions
 ;; exist.  The struct-generated ones are declared file-only, as
@@ -40,7 +40,7 @@
   "Absolute path of the Nix-installed init (default.el), set by test-lsp.sh.")
 
 (defvar test-lsp--fake-server nil
-  "Absolute path of test-lsp-server.sh, set by test-lsp.sh.")
+  "Absolute path of the stand-in server, set by test-lsp.sh.")
 
 (defvar test-lsp--failures '())
 (defvar test-lsp--passes '())
@@ -89,6 +89,12 @@ Meant for `after-load-functions'; later loads are ignored."
   (message "[LSP TEST] test-lsp--init-file is not set to an existing file: %S"
            test-lsp--init-file)
   (kill-emacs 2))
+
+;; Batch start-up skips `package-activate-all', which an interactive one runs
+;; before the init file.  Without the package autoloads, lsp-mode's configure
+;; hook calls a void `lsp-modeline-workspace-status-mode' and its initialize
+;; callback aborts half way, which no interactive session sees.
+(package-activate-all)
 
 (load test-lsp--init-file)
 
@@ -139,6 +145,10 @@ Meant for `after-load-functions'; later loads are ignored."
    (format "loaded as source despite an .elc: %S"
            (mapcar #'file-name-nondirectory as-source))))
 
+(test-lsp--check
+ "the init turns on lsp-idle-shutdown-mode"
+ (bound-and-true-p lsp-idle-shutdown-mode))
+
 ;;
 ;; ── End to end: a server must reach `initialized' ────────────────────────────
 ;;
@@ -147,7 +157,7 @@ Meant for `after-load-functions'; later loads are ignored."
 ;; plist-compiled accessors read as empty, the initialize callback never runs,
 ;; and the workspace sits in `starting' with nil capabilities, which is what a
 ;; Rust buffer showed in the broken session.  It drives lsp-mode's real
-;; start-up path with a stand-in server (test-lsp-server.sh, which answers
+;; start-up path with a stand-in server (test/lsp-server-stub.sh, which answers
 ;; `initialize' and nothing else): client registration, command resolution
 ;; (where the booster advice wraps the command), the process filter, and
 ;; JSON/bytecode parsing, then waits for the workspace to leave `starting'.
@@ -162,66 +172,76 @@ Meant for `after-load-functions'; later loads are ignored."
           (max (point-min) (- (point-max) 1500)) (point-max))))
     "      (no *lsp-log* buffer)"))
 
-(defun test-lsp--e2e ()
-  "Start the stand-in server on a scratch file and wait for `initialized'.
-Return a plist with :status (the workspace status, `no-workspace', or an
-error form) and :command (the server's argv)."
-  (let* ((root (file-name-as-directory (make-temp-file "test-lsp-e2e-" t)))
+(defun test-lsp--wait (seconds until)
+  "Pump process output and timers until UNTIL returns non-nil or SECONDS pass."
+  (let ((deadline (+ (float-time) seconds)))
+    (while (and (< (float-time) deadline) (not (funcall until)))
+      (accept-process-output nil 0.1))))
+
+(defun test-lsp--server-live-p (workspace)
+  "Whether the server process of WORKSPACE is still running."
+  (process-live-p (lsp--workspace-proc workspace)))
+
+(defun test-lsp--wait-started (workspace)
+  "Wait up to 15 seconds for WORKSPACE to leave `starting'; return its status."
+  (test-lsp--wait 15 (lambda ()
+                       (not (eq (lsp--workspace-status workspace) 'starting))))
+  (lsp--workspace-status workspace))
+
+(defun test-lsp--with-scratch-workspace (body)
+  "Call BODY in a scratch text-mode buffer that the stand-in server can serve.
+Return what BODY returns, or the error that cut it short.  Nothing BODY
+started outlives the call."
+  (let* ((root (file-name-as-directory (make-temp-file "test-lsp-" t)))
          (file (expand-file-name "scratch.txt" root))
-         ;; Keep session state under the scratch root, and never prompt: a
-         ;; dead server would otherwise ask whether to restart.
          (lsp-session-file (expand-file-name "lsp-session" root))
+         ;; A dead server would otherwise prompt to restart.
          (lsp-restart 'ignore)
          (lsp-enable-suggest-server-download nil)
          ;; An error in a process filter or hook must not abort the run
          ;; before the report prints; lsp-mode logs it instead, and the
-         ;; workspace status then tells the story.
-         (debug-on-error nil)
-         (status 'not-started)
-         (command nil))
+         ;; observations then tell the story.
+         (debug-on-error nil))
     (with-temp-file file (insert "hello\n"))
-    (lsp-register-client
-     (make-lsp-client
-      :new-connection (lsp-stdio-connection (list test-lsp--fake-server))
-      :major-modes '(text-mode)
-      :priority 100
-      :server-id 'test-lsp-fake-server))
     ;; A known workspace folder, so `lsp' neither hunts for a project nor
     ;; asks whether to import one.
     (lsp-workspace-folders-add root)
-    (with-current-buffer (find-file-noselect file)
-      (text-mode)
-      (condition-case err
-          (progn
-            (lsp)
-            (let ((deadline (+ (float-time) 15))
-                  (ws (car (lsp-workspaces))))
-              (while (and ws
-                          (< (float-time) deadline)
-                          (eq (lsp--workspace-status ws) 'starting))
-                (accept-process-output nil 0.2))
-              (setq status (if ws (lsp--workspace-status ws) 'no-workspace)
-                    command (and ws
-                                 (process-live-p (lsp--workspace-proc ws))
-                                 (process-command (lsp--workspace-proc ws))))
-              (when (and ws (process-live-p (lsp--workspace-proc ws)))
-                (delete-process (lsp--workspace-proc ws)))))
-        (error (setq status err)))
-      (set-buffer-modified-p nil)
-      (kill-buffer))
-    (delete-directory root t)
-    (list :status status :command command)))
+    (prog1
+        (with-current-buffer (find-file-noselect file)
+          (text-mode)
+          (prog1 (condition-case err (funcall body) (error err))
+            (seq-do (lambda (ws) (delete-process (lsp--workspace-proc ws)))
+                    (seq-filter #'test-lsp--server-live-p (lsp-workspaces)))
+            (set-buffer-modified-p nil)
+            (kill-buffer)))
+      (delete-directory root t))))
 
-(let* ((e2e (test-lsp--e2e))
-       (status (plist-get e2e :status))
-       (command (plist-get e2e :command)))
+(lsp-register-client
+ (make-lsp-client
+  :new-connection (lsp-stdio-connection (list test-lsp--fake-server))
+  :major-modes '(text-mode)
+  :priority 100
+  :server-id 'test-lsp-fake-server))
+
+(defun test-lsp--e2e ()
+  "Start the stand-in server on a scratch file and wait for `initialized'.
+Return an alist of the workspace status (`no-workspace' when none was
+created) and the server's argv, or the error that cut the run short."
+  (test-lsp--with-scratch-workspace
+   (lambda ()
+     (lsp)
+     (let ((ws (car (lsp-workspaces))))
+       (list (cons 'status (if ws (test-lsp--wait-started ws) 'no-workspace))
+             (cons 'command (and ws (test-lsp--server-live-p ws)
+                                 (process-command
+                                  (lsp--workspace-proc ws)))))))))
+
+(let ((e2e (test-lsp--e2e)))
   (test-lsp--check
    "a server started through lsp-mode reaches `initialized' (end to end)"
-   (eq status 'initialized)
-   (format (concat "workspace status after waiting: %S\n"
-                   "    server argv: %S\n"
-                   "    *lsp-log* tail:\n%s")
-           status command (test-lsp--lsp-log-tail))))
+   (eq (alist-get 'status e2e) 'initialized)
+   (format "observed: %S\n    *lsp-log* tail:\n%s"
+           e2e (test-lsp--lsp-log-tail))))
 
 ;;
 ;; ── Report ───────────────────────────────────────────────────────────────────

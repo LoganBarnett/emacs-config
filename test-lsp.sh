@@ -1,9 +1,6 @@
 #!/usr/bin/env bash
 # Test that the LSP setup survives a full Emacs startup.  The checks live in
-# test-lsp.el: the plist switch was set before lsp-protocol first loaded, the
-# Nix build and the runtime agree on the representation, no config file with
-# a compiled form was loaded as source, and a real stdio server
-# (test-lsp-server.sh) started through lsp-mode reaches `initialized'.
+# test-lsp.el and drive a real stdio server (test/lsp-server-stub.sh).
 #
 # This test requires `just build` (./result/bin/emacs) to exist first: it
 # needs the real lsp-mode compiled by the Nix build, the injected booster
@@ -13,6 +10,7 @@ set -o errexit -o nounset -o pipefail
 
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 EMACS="${EMACS:-${SCRIPT_DIR}/result/bin/emacs}"
+FAKE_SERVER="${SCRIPT_DIR}/test/lsp-server-stub.sh"
 LOG="${SCRIPT_DIR}/test-lsp.log"
 
 if [ ! -x "$EMACS" ]; then
@@ -51,13 +49,13 @@ echo ""
 
 # test-lsp.el loads the init itself (it must hook `after-load-functions'
 # before lsp-protocol can load), so hand it the path rather than --load-ing
-# the init here.  --no-init-file keeps site-start.el (package autoloads);
-# --quick would skip it.  The env var is deliberately NOT set in this shell:
-# the config must set it on its own, before anything loads lsp bits.
+# the init here.  --no-init-file keeps site-start.el; --quick would skip it.
+# The env var is deliberately NOT set in this shell: the config must set it
+# on its own, before anything loads lsp bits.
 unset LSP_USE_PLISTS
 EMACSLOADPATH="" HOME="$TMPDIR" timeout 180 "$EMACS" --batch --no-init-file \
   --eval "(setq test-lsp--init-file \"$DEFAULT_EL\")" \
-  --eval "(setq test-lsp--fake-server \"${SCRIPT_DIR}/test-lsp-server.sh\")" \
+  --eval "(setq test-lsp--fake-server \"${FAKE_SERVER}\")" \
   --load "${SCRIPT_DIR}/test-lsp.el" \
   2>&1 | tee "$LOG"
 EXIT_CODE=${PIPESTATUS[0]}

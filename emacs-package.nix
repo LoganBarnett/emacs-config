@@ -174,12 +174,12 @@
       # org-contrib provides ox-confluence, required by ox-confluence-en.el.
       # general provides doom-keybinds.el's (require 'general), which in turn
       # provides the `map!' macro needed at compile time by lsp.el and
-      # claude-code.el (via their eval-when-compile doom-keybinds require).
-      # lsp-mode and lsp-ui back lsp.el's eval-when-compile requires with
-      # real definitions, so the byte-compiler checks its lsp-* variable
-      # assignments and function references instead of emitting free-variable
-      # and not-known-to-be-defined warnings.  envrc does the same for
-      # envrc-config.el.
+      # claude-code.el (via their doom-keybinds require).
+      # lsp-mode and lsp-ui back the requires in lsp.el and
+      # lsp-idle-shutdown.el with real definitions, so the byte-compiler
+      # checks their lsp-* variable assignments and function references
+      # instead of emitting free-variable and not-known-to-be-defined
+      # warnings.  envrc does the same for envrc-config.el.
       packageRequires = [
         epkgs.org-contrib
         epkgs.general

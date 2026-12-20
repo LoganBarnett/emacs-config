@@ -89,12 +89,16 @@ test-nix-org-agenda:
 test-flyspell:
   ./test-flyspell.sh
 
-# Test that the LSP setup survives a full startup: the plist switch was set
-# before lsp-protocol loaded, build and runtime agree, no config file loads as
-# source, and a stand-in server reaches `initialized'.  Requires `just build`
+# Test that the LSP setup survives a full startup.  Requires `just build`
 # (./result must exist).
 test-lsp:
   ./test-lsp.sh
+
+# ERT test suite for lsp-idle-shutdown.el, driving lsp-mode against a
+# stand-in server.  Requires `just build` (./result must exist) for an Emacs
+# that has lsp-mode.
+test-lsp-idle-shutdown:
+  ./test/lsp-idle-shutdown-tests.sh
 
 # Test that no wrap prefix is computed in buffers that do not wrap, and that
 # the wrap-prefix companion of visual-line-mode follows the mode when toggled.
@@ -119,7 +123,7 @@ test-org-auto-id:
   ./test/org-auto-id-tests.sh
 
 # Quick test to verify Emacs can start (recommended for CI)
-test: test-structure build test-nix-startup test-yasnippet test-yasnippet-expand test-keybindings test-nix-org-agenda test-flyspell test-lsp test-visual-line test-desktop test-org-return test-org-auto-id
+test: test-structure build test-nix-startup test-yasnippet test-yasnippet-expand test-keybindings test-nix-org-agenda test-flyspell test-lsp test-lsp-idle-shutdown test-visual-line test-desktop test-org-return test-org-auto-id
   nix flake check
   @echo "All tests passed!"
 

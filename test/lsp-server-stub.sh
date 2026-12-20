@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
 # The smallest stdio LSP server that lets lsp-mode reach `initialized'.
-# Used by test-lsp.el as a stand-in for rust-analyzer, so the test can drive
-# lsp-mode's real start-up path (client registration, command resolution and
-# the emacs-lsp-booster wrapper, process filter, JSON/bytecode parsing)
-# without a language toolchain on PATH.
+# A stand-in for a real language server, so a test can drive lsp-mode's
+# start-up path without a language toolchain on PATH.
 #
 # Reads Content-Length framed JSON-RPC from stdin.  Answers `initialize' with
 # empty capabilities and `shutdown' with null, exits on `exit', and ignores
@@ -14,7 +12,7 @@ set -o errexit -o nounset -o pipefail
 
 # command: -v prints the resolved command; the builtin has no long form.
 if ! command -v jq > /dev/null; then
-  echo "test-lsp-server.sh: jq is required but not on PATH" >&2
+  echo "lsp-server-stub.sh: jq is required but not on PATH" >&2
   exit 1
 fi
 
